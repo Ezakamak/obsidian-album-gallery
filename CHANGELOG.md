@@ -2,6 +2,19 @@
 
 All notable changes to Album Gallery are documented here.
 
+## 0.7.0
+
+### Added
+
+- Folder albums: every album is a normal vault folder under `Albümler/`, and photos placed there from outside Obsidian appear automatically
+- Link any existing vault folder as an album without copying its files
+- Per-album `album.md` frontmatter for cover, original photo dates and Study upload state
+- Optional **Albümleri klasörlere dönüştür** for 0.6.x galleries: photos are moved (not copied) with link updates, metadata goes to `album.md`, and the old data is kept as a JSON backup
+
+### Changed
+
+- New galleries use the folder model (gallery file version 3). Older galleries keep working until converted.
+
 ## 0.6.12
 
 ### Changed

@@ -3,6 +3,7 @@ import {
 	Menu,
 	Modal,
 	Notice,
+	TFile,
 	TFolder,
 	TextFileView,
 	WorkspaceLeaf,
@@ -35,6 +36,10 @@ import {
 	type EkatechStudyMistakeDefaults,
 } from './ekatech-study';
 import { renderStudyAccountButton } from './study-account-button';
+import { FolderAlbumStore, migrateToFolderAlbums } from './folder-store';
+import { FolderSuggestModal } from './folder-suggest';
+import { ALBUM_NOTE_NAME, joinPath, parentPath } from './folder-albums';
+import { DEFAULT_ALBUM_ROOT } from './model';
 import type AlbumGalleryPlugin from './main';
 import type { GalleryDefaultTab } from './settings';
 
@@ -53,11 +58,20 @@ export class AlbumGalleryView extends TextFileView {
 	private refreshTimer: number | null = null;
 	private importingAlbumId: string | null = null;
 	private syncingStudyAlbum = false;
+	/** Set for folder galleries (version 3): albums are vault folders. */
+	private store: FolderAlbumStore | null = null;
+	private migrating = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: AlbumGalleryPlugin) {
 		super(leaf);
 		this.plugin = plugin;
 		this.activeTab = plugin.settings.defaultTab;
+		// Every change goes through requestSave; folder galleries also write album.md.
+		const saveFile = this.requestSave;
+		this.requestSave = () => {
+			this.store?.scheduleSave(this.document.albums);
+			saveFile();
+		};
 	}
 
 	getViewType(): string {
@@ -84,6 +98,8 @@ export class AlbumGalleryView extends TextFileView {
 		this.data = data;
 		const fallbackTitle = this.file?.basename ?? 'Untitled gallery';
 		this.document = parseGalleryDocument(data, fallbackTitle);
+		this.store = this.document.version === 3 ? new FolderAlbumStore(this.app, this.document) : null;
+		if (this.store) this.document.albums = this.store.read();
 
 		let shouldSave = !isGalleryDocumentV2(data);
 		if (this.syncTitleWithFileName()) shouldSave = true;
@@ -110,6 +126,7 @@ export class AlbumGalleryView extends TextFileView {
 			this.refreshTimer = null;
 		}
 		this.disconnectObserver();
+		await this.store?.flush(this.document.albums);
 		await super.onClose();
 	}
 
@@ -142,6 +159,7 @@ export class AlbumGalleryView extends TextFileView {
 		this.disconnectObserver();
 		this.contentEl.empty();
 		this.contentEl.addClass('album-gallery-view');
+		if (this.store) this.document.albums = this.store.read();
 
 		const activeAlbum = this.activeAlbumId
 			? this.getVisibleAlbums().find((album) => album.id === this.activeAlbumId)
@@ -170,6 +188,15 @@ export class AlbumGalleryView extends TextFileView {
 		const headerActions = header.createDiv({ cls: 'album-gallery-library-actions' });
 		renderStudyAccountButton(headerActions, this.plugin);
 
+		if (this.store) {
+			const linkButton = headerActions.createEl('button', {
+				cls: 'album-gallery-round-button',
+				attr: { type: 'button', 'aria-label': 'Mevcut klasörü albüm olarak ekle' },
+			});
+			setIcon(linkButton, 'folder-input');
+			linkButton.addEventListener('click', () => this.openLinkFolderModal());
+		}
+
 		const createButton = headerActions.createEl('button', {
 			cls: 'album-gallery-round-button mod-cta',
 			attr: { type: 'button', 'aria-label': 'Create album' },
@@ -177,6 +204,7 @@ export class AlbumGalleryView extends TextFileView {
 		setIcon(createButton, 'folder-plus');
 		createButton.addEventListener('click', () => this.openCreateAlbumModal());
 
+		if (!this.store && this.document.albums.length > 0) this.renderMigrationBanner();
 		this.renderTabBar(allImages.length);
 		if (this.activeTab === 'photos') this.renderAllPhotos(allImages);
 		else this.renderAlbums();
@@ -317,12 +345,129 @@ export class AlbumGalleryView extends TextFileView {
 	}
 
 	private openCreateAlbumModal(): void {
-		new AlbumNameModal(this.app, { title: 'New album', submitText: 'Create', onSubmit: (name) => { this.document.albums.push(createGalleryAlbum(name)); this.requestSave(); this.render(); } }).open();
+		new AlbumNameModal(this.app, { title: 'New album', submitText: 'Create', onSubmit: (name) => {
+			const store = this.store;
+			if (store) {
+				void store.createAlbum(name).then(() => this.render(), (error: unknown) => new Notice(error instanceof Error ? error.message : 'Albüm oluşturulamadı.'));
+				return;
+			}
+			this.document.albums.push(createGalleryAlbum(name)); this.requestSave(); this.render();
+		} }).open();
+	}
+
+	private openLinkFolderModal(): void {
+		const store = this.store;
+		if (!store) return;
+		const excluded = new Set<string>(['', '/', store.root, ...this.document.albums.map((album) => album.id)]);
+		new FolderSuggestModal(this.app, excluded, (folder) => {
+			if (!store.linkFolder(folder)) { new Notice('Bu klasör zaten bir albüm.'); return; }
+			this.requestSave();
+			this.activeAlbumId = folder.path;
+			this.render();
+			new Notice(`“${folder.name}” albüm olarak eklendi. Dosyalar kopyalanmadı.`);
+		}).open();
+	}
+
+	private renderMigrationBanner(): void {
+		const banner = this.contentEl.createDiv({ cls: 'album-gallery-migration-banner' });
+		const icon = banner.createDiv({ cls: 'album-gallery-migration-icon' });
+		setIcon(icon, 'folder-tree');
+		const text = banner.createDiv({ cls: 'album-gallery-migration-text' });
+		text.createEl('strong', { text: 'Albümleri klasörlere dönüştür' });
+		text.createEl('p', { text: `Her albüm “${DEFAULT_ALBUM_ROOT}” altında normal bir klasör olur. Fotoğraflar kopyalanmaz, taşınır; notlardaki bağlantılar güncellenir.` });
+		const button = banner.createEl('button', { cls: 'mod-cta', text: this.migrating ? 'Taşınıyor…' : 'Dönüştür', attr: { type: 'button' } });
+		button.disabled = this.migrating;
+		button.addEventListener('click', () => new ConfirmActionModal(this.app, {
+			title: 'Klasörlere dönüştürülsün mü?',
+			description: `${this.document.albums.length} albüm “${DEFAULT_ALBUM_ROOT}/<albüm adı>/” klasörlerine taşınacak. Sıra, kapak ve Study durumu her klasördeki ${ALBUM_NOTE_NAME} dosyasına yazılır. Eski galeri bilgisi yedek olarak saklanır.`,
+			confirmText: 'Dönüştür',
+			onConfirm: async () => this.migrateToFolders(),
+		}).open());
+	}
+
+	/** Moves a version 2 gallery's photos into album folders and switches the file to version 3. */
+	private async migrateToFolders(): Promise<void> {
+		if (this.store || this.migrating || !this.file) return;
+		this.migrating = true;
+		this.importingAlbumId = '__migration__';
+		this.render();
+		const root = DEFAULT_ALBUM_ROOT;
+		let moved = 0;
+		let missing = 0;
+		try {
+			const galleryFile = this.file;
+			const backupPath = this.findAvailableSiblingPath(galleryFile, `${galleryFile.basename} v2 yedeği.json`);
+			await this.app.vault.create(backupPath, serializeGalleryDocument(this.document));
+
+			const result = await migrateToFolderAlbums(this.app, this.document, root, async () => {
+				// Keep the version 2 file consistent after every album, so an interruption loses nothing.
+				this.data = serializeGalleryDocument(this.document);
+				await this.app.vault.modify(galleryFile, this.data);
+			});
+			const { albums, oldParents } = result;
+			moved = result.moved;
+			missing = result.missing;
+			this.document = { ...this.document, version: 3, root, linkedFolders: [], albums };
+			this.store = new FolderAlbumStore(this.app, this.document);
+			this.store.adopt(albums);
+			this.data = serializeGalleryDocument(this.document);
+			await this.app.vault.modify(galleryFile, this.data);
+			await this.trashEmptyFolders(oldParents);
+			new Notice(`${albums.length} albüm klasöre dönüştürüldü, ${moved} dosya taşındı.${missing > 0 ? ` ${missing} kayıp dosya atlandı.` : ''} Yedek: ${backupPath}`);
+		} catch (error) {
+			console.error('Album Gallery folder migration failed', error);
+			// Save the paths of the files that did move, so the gallery still finds them.
+			if (!this.store && this.file) {
+				this.data = serializeGalleryDocument(this.document);
+				await this.app.vault.modify(this.file, this.data).catch(() => undefined);
+			}
+			new Notice(`Dönüştürme yarıda kaldı (${moved} dosya taşındı). Galeri tutarlı kaldı; tekrar deneyebilirsin.`);
+		} finally {
+			this.migrating = false;
+			this.importingAlbumId = null;
+			this.activeAlbumId = null;
+			this.render();
+		}
+	}
+
+	private findAvailableSiblingPath(file: TFile, name: string): string {
+		const folder = file.parent?.path ?? '';
+		const taken = new Set(file.parent?.children.map((child) => child.name.toLowerCase()) ?? []);
+		const dot = name.lastIndexOf('.');
+		for (let index = 0; ; index += 1) {
+			const candidate = index === 0 ? name : `${name.slice(0, dot)} ${index}${name.slice(dot)}`;
+			if (!taken.has(candidate.toLowerCase())) return normalizePath(joinPath(folder, candidate));
+		}
+	}
+
+	/** Trashes the old managed asset folders that the migration left empty. */
+	private async trashEmptyFolders(paths: Set<string>): Promise<void> {
+		const ordered = Array.from(paths).sort((left, right) => right.length - left.length);
+		const queue = [...ordered];
+		while (queue.length > 0) {
+			const path = queue.shift();
+			if (!path || !(path === ASSET_ROOT_FOLDER || path.startsWith(`${ASSET_ROOT_FOLDER}/`))) continue;
+			const folder = this.app.vault.getFolderByPath(path);
+			if (!folder || folder.children.length > 0) continue;
+			await this.app.fileManager.trashFile(folder);
+			const parent = parentPath(path);
+			if (parent) queue.push(parent);
+		}
 	}
 
 	private openAlbumMenu(event: MouseEvent, album: GalleryAlbum): void {
 		const menu = new Menu();
-		if (album.kind !== EKATECH_STUDY_ALBUM_KIND) {
+		const store = this.store;
+		if (store && album.kind !== EKATECH_STUDY_ALBUM_KIND) {
+			menu.addItem((item) => item.setTitle('Klasörü yeniden adlandır').setIcon('pencil').onClick(() => new AlbumNameModal(this.app, { title: 'Rename album', initialValue: album.name, submitText: 'Save', onSubmit: (name) => {
+				void store.renameAlbum(album, name).then((path) => { this.activeAlbumId = path; this.requestSave(); this.render(); }, (error: unknown) => new Notice(error instanceof Error ? error.message : 'Albüm yeniden adlandırılamadı.'));
+			} }).open()));
+			if (store.isLinked(album)) {
+				menu.addItem((item) => item.setTitle('Galeriden kaldır').setIcon('folder-minus').onClick(() => new ConfirmActionModal(this.app, { title: 'Galeriden kaldırılsın mı?', description: 'Klasör ve dosyaları kasada olduğu gibi kalır; yalnızca bu galeride gösterilmez.', confirmText: 'Kaldır', onConfirm: async () => this.deleteAlbum(album) }).open()));
+			} else {
+				menu.addItem((item) => item.setTitle('Delete album').setIcon('trash-2').onClick(() => new ConfirmActionModal(this.app, { title: 'Delete album?', description: `“${album.id}” klasörü ve içindeki tüm dosyalar çöp kutusuna taşınacak.`, confirmText: 'Delete', onConfirm: async () => this.deleteAlbum(album) }).open()));
+			}
+		} else if (album.kind !== EKATECH_STUDY_ALBUM_KIND) {
 			menu.addItem((item) => item.setTitle('Rename album').setIcon('pencil').onClick(() => new AlbumNameModal(this.app, { title: 'Rename album', initialValue: album.name, submitText: 'Save', onSubmit: (name) => { album.name = name; album.updatedAt = Date.now(); this.requestSave(); this.render(); } }).open()));
 			menu.addItem((item) => item.setTitle('Delete album').setIcon('trash-2').onClick(() => new ConfirmActionModal(this.app, { title: 'Delete album?', description: 'The album and its managed photos will be deleted from the vault.', confirmText: 'Delete', onConfirm: async () => this.deleteAlbum(album) }).open()));
 		} else {
@@ -332,6 +477,13 @@ export class AlbumGalleryView extends TextFileView {
 	}
 
 	private async deleteAlbum(album: GalleryAlbum): Promise<void> {
+		if (this.store) {
+			await this.store.removeAlbum(album);
+			this.activeAlbumId = null;
+			this.requestSave();
+			this.render();
+			return;
+		}
 		for (const image of album.images) {
 			const file = this.app.vault.getFileByPath(image.path);
 			if (file) await this.app.fileManager.trashFile(file);
@@ -351,6 +503,7 @@ export class AlbumGalleryView extends TextFileView {
 		if (!album) return;
 		const file = this.app.vault.getFileByPath(reference.image.path);
 		if (file) await this.app.fileManager.trashFile(file);
+		this.store?.forgetImage(reference.image.path);
 		album.images = album.images.filter((candidate) => candidate.id !== reference.image.id);
 		album.updatedAt = Date.now();
 		this.requestSave();
@@ -395,6 +548,7 @@ export class AlbumGalleryView extends TextFileView {
 	}
 
 	private async ensureAlbumAssetFolder(albumId: string): Promise<TFolder> {
+		if (this.store) return this.store.ensureFolder(albumId);
 		const galleryId = this.file?.basename.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase() || 'gallery';
 		const path = normalizePath(`${ASSET_ROOT_FOLDER}/${galleryId}/${albumId}`);
 		let current = '';
@@ -472,6 +626,11 @@ export class AlbumGalleryView extends TextFileView {
 	private ensureEkatechStudyAlbum(): GalleryAlbum {
 		const accountId = this.plugin.ekatechStudyAccountId;
 		let album = this.document.albums.find((candidate) => candidate.kind === EKATECH_STUDY_ALBUM_KIND && candidate.studyAccountId === accountId);
+		if (!album && this.store) {
+			album = this.store.addPendingAlbum(EKATECH_STUDY_ALBUM_NAME, { kind: EKATECH_STUDY_ALBUM_KIND, studyAccountId: accountId ?? undefined });
+			if (!this.document.albums.includes(album)) this.document.albums.unshift(album);
+			this.requestSave();
+		}
 		if (!album) {
 			album = createGalleryAlbum(EKATECH_STUDY_ALBUM_NAME);
 			album.kind = EKATECH_STUDY_ALBUM_KIND;
