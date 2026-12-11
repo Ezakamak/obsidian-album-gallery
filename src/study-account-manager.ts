@@ -53,7 +53,7 @@ export class StudyAccountManagerModal extends Modal {
 			const meter = quotaCard.createDiv({ cls: 'album-gallery-account-quota-meter' });
 			const fill = meter.createDiv({ cls: 'album-gallery-account-quota-fill' });
 			const percentage = quota.limit ? Math.min(100, Math.max(0, (quota.used / quota.limit) * 100)) : 0;
-			fill.style.width = `${percentage}%`;
+			fill.setCssProps({ '--album-gallery-quota-percent': `${percentage}%` });
 			quotaCard.createEl('p', { text: `${quota.remaining ?? 0} yükleme kaldı. Kota ${new Date(quota.resetsAt).toLocaleDateString('tr-TR')} tarihinde yenilenir.` });
 		} else {
 			quotaCard.createEl('p', { text: 'Bu hesapta Obsidian cloud yüklemeleri sınırsız.' });

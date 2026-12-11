@@ -1,10 +1,10 @@
 {
 	"id": "album-gallery",
 	"name": "Album Gallery",
-	"version": "0.7.0",
+	"version": "0.7.1",
 	"minAppVersion": "1.13.0",
-	"description": "Create Apple Photos-inspired galleries with managed photos, animated GIFs, and videos.",
-	"author": "Emir",
+	"description": "Photo, GIF and video albums made from ordinary vault folders, with a Photos-style grid and full-screen viewer.",
+	"author": "Emir Aksu",
 	"authorUrl": "https://github.com/Ezakamak",
 	"isDesktopOnly": false
 }
