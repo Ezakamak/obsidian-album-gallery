@@ -1,7 +1,7 @@
 {
   "name": "obsidian-album-gallery",
-  "version": "0.7.0",
-  "description": "An Apple Photos-inspired managed photo, GIF, and video album gallery plugin for Obsidian.",
+  "version": "0.7.1",
+  "description": "Photo, GIF and video albums made from ordinary vault folders, with a Photos-style grid and full-screen viewer.",
   "main": "main.js",
   "type": "module",
   "scripts": {

@@ -448,6 +448,7 @@
 	height: 100%;
 	border-radius: inherit;
 	background: var(--interactive-accent);
+	width: var(--album-gallery-quota-percent, 0%);
 }
 
 .album-gallery-account-actions {

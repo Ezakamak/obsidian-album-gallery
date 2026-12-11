@@ -419,7 +419,8 @@ export class AlbumGalleryView extends TextFileView {
 			const result = await migrateToFolderAlbums(this.app, this.document, root, async () => {
 				// Keep the version 2 file consistent after every album, so an interruption loses nothing.
 				this.data = serializeGalleryDocument(this.document);
-				await this.app.vault.modify(galleryFile, this.data);
+				const data = this.data;
+				await this.app.vault.process(galleryFile, () => data);
 			});
 			const { albums, oldParents } = result;
 			moved = result.moved;
@@ -428,7 +429,8 @@ export class AlbumGalleryView extends TextFileView {
 			this.store = new FolderAlbumStore(this.app, this.document);
 			this.store.adopt(albums);
 			this.data = serializeGalleryDocument(this.document);
-			await this.app.vault.modify(galleryFile, this.data);
+			const data = this.data;
+			await this.app.vault.process(galleryFile, () => data);
 			await this.trashEmptyFolders(oldParents);
 			new Notice(`${albums.length} albüm klasöre dönüştürüldü, ${moved} dosya taşındı.${missing > 0 ? ` ${missing} kayıp dosya atlandı.` : ''} Yedek: ${backupPath}`);
 		} catch (error) {
@@ -436,7 +438,8 @@ export class AlbumGalleryView extends TextFileView {
 			// Save the paths of the files that did move, so the gallery still finds them.
 			if (!this.store && this.file) {
 				this.data = serializeGalleryDocument(this.document);
-				await this.app.vault.modify(this.file, this.data).catch(() => undefined);
+				const data = this.data;
+				await this.app.vault.process(this.file, () => data).catch(() => undefined);
 			}
 			new Notice(`Dönüştürme yarıda kaldı (${moved} dosya taşındı). Galeri tutarlı kaldı; tekrar deneyebilirsin.`);
 		} finally {
