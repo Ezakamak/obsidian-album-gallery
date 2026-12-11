@@ -752,3 +752,47 @@
 	}
 	.album-gallery-video-badge { right: 6px; bottom: 6px; width: 28px; height: 28px; }
 }
+
+/* Folder migration banner (version 2 galleries) */
+.album-gallery-migration-banner {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: 12px;
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 14px;
+	background: var(--background-secondary);
+}
+
+.album-gallery-migration-icon {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
+
+.album-gallery-migration-text strong {
+	display: block;
+	font-size: var(--font-ui-medium);
+}
+
+.album-gallery-migration-text p {
+	margin: 2px 0 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+@media (max-width: 520px) {
+	.album-gallery-migration-banner {
+		grid-template-columns: auto 1fr;
+	}
+
+	.album-gallery-migration-banner button {
+		grid-column: 1 / -1;
+	}
+}

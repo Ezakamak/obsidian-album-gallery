@@ -30,7 +30,8 @@ import {
 	type EkatechStudyUploadResult,
 	type StudyApiEnvelope,
 } from './ekatech-study';
-import { createGalleryDocument, serializeGalleryDocument, type GalleryImage } from './model';
+import { createFolderGalleryDocument, serializeGalleryDocument, type GalleryImage } from './model';
+import { ALBUM_NOTE_NAME } from './folder-albums';
 import {
 	AlbumGallerySettings,
 	AlbumGallerySettingTab,
@@ -149,6 +150,9 @@ export default class AlbumGalleryPlugin extends Plugin {
 		this.registerEvent(this.app.vault.on('delete', () => this.refreshOpenGalleryViews()));
 		this.registerEvent(this.app.vault.on('rename', () => this.refreshOpenGalleryViews()));
 		this.registerEvent(this.app.vault.on('modify', () => this.refreshOpenGalleryViews()));
+		this.registerEvent(this.app.metadataCache.on('changed', (file) => {
+			if (file.name === ALBUM_NOTE_NAME) this.refreshOpenGalleryViews();
+		}));
 		this.addSettingTab(new AlbumGallerySettingTab(this.app, this));
 
 		this.app.workspace.onLayoutReady(() => {
@@ -383,9 +387,9 @@ export default class AlbumGalleryPlugin extends Plugin {
 		const folder = targetFolder ?? this.app.workspace.getActiveFile()?.parent ?? this.app.vault.getRoot();
 		const path = this.findAvailableGalleryPath(folder, DEFAULT_GALLERY_BASENAME);
 		const title = path.split('/').pop()?.replace(`.${GALLERY_EXTENSION}`, '') ?? DEFAULT_GALLERY_BASENAME;
-		const file = await this.app.vault.create(path, serializeGalleryDocument(createGalleryDocument(title)));
+		const file = await this.app.vault.create(path, serializeGalleryDocument(createFolderGalleryDocument(title)));
 		await this.app.workspace.getLeaf(false).openFile(file);
-		new Notice('Gallery created. Create an album and add photos.');
+		new Notice('Galeri oluşturuldu. Her albüm kasada normal bir klasördür.');
 	}
 
 	private findAvailableGalleryPath(folder: TFolder, basename: string): string {
