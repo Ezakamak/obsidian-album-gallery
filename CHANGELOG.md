@@ -2,6 +2,14 @@
 
 All notable changes to Album Gallery are documented here.
 
+## 0.7.1
+
+### Changed
+
+- Plugin description now describes folder albums and no longer uses a third-party product name; author shown as Emir Aksu, matching the community directory
+- Gallery file updates during folder conversion use `Vault.process` instead of `Vault.modify`
+- The Study quota bar width is set through a CSS variable instead of an inline style
+
 ## 0.7.0
 
 ### Added
