@@ -66,14 +66,6 @@ function isVideo(image: GalleryImage): boolean {
 	return SUPPORTED_VIDEO_EXTENSIONS.has(extensionOf(image.name || image.path));
 }
 
-function mediaCountLabel(count: number): string {
-	return `${count} ${count === 1 ? 'item' : 'items'}`;
-}
-
-function photoCountLabel(count: number): string {
-	return `${count} ${count === 1 ? 'photo' : 'photos'}`;
-}
-
 function createVideoPreview(view: MediaGalleryView, container: HTMLElement, image: GalleryImage, alt: string): HTMLVideoElement {
 	const video = container.createEl('video', {
 		cls: 'album-gallery-media-video',
@@ -97,59 +89,8 @@ function createVideoPreview(view: MediaGalleryView, container: HTMLElement, imag
 	return video;
 }
 
-function updateMediaLanguage(view: MediaGalleryView): void {
-	const activeAlbum = view.activeAlbumId
-		? view.document.albums.find((album) => album.id === view.activeAlbumId)
-		: undefined;
-	if (!activeAlbum) {
-		const visibleAlbums = view.getVisibleAlbums();
-		const allMedia = view.getAllImages();
-		const summary = view.contentEl.querySelector<HTMLElement>('.album-gallery-library-summary');
-		if (summary) summary.setText(`${mediaCountLabel(allMedia.length)} · ${visibleAlbums.length} ${visibleAlbums.length === 1 ? 'album' : 'albums'}`);
-		const firstTabLabel = view.contentEl.querySelector<HTMLElement>('.album-gallery-tab-label');
-		if (firstTabLabel) firstTabLabel.setText('Media');
-		const sectionHeading = view.contentEl.querySelector<HTMLElement>('.album-gallery-section-heading h2');
-		if (sectionHeading?.textContent === 'Photos') sectionHeading.setText('Media');
-		const emptyTitle = view.contentEl.querySelector<HTMLElement>('.album-gallery-empty h2');
-		const emptyDescription = view.contentEl.querySelector<HTMLElement>('.album-gallery-empty p');
-		if (emptyTitle?.textContent === 'No photos yet') emptyTitle.setText('No media yet');
-		if (emptyDescription?.textContent?.includes('choose photos')) {
-			emptyDescription.setText('Create an album, then choose photos, animated gifs, or videos. Album gallery stores them automatically inside the vault.');
-		}
-		const cards = Array.from(view.contentEl.querySelectorAll<HTMLElement>('.album-gallery-album-card'));
-		for (const [index, card] of cards.entries()) {
-			const album = visibleAlbums[index];
-			const count = card.querySelector<HTMLElement>('.album-gallery-album-count');
-			if (!album || !count) continue;
-			count.setText(album.kind === EKATECH_STUDY_ALBUM_KIND ? photoCountLabel(album.images.length) : mediaCountLabel(album.images.length));
-		}
-		return;
-	}
-
-	const isStudyAlbum = activeAlbum.kind === EKATECH_STUDY_ALBUM_KIND;
-	const summary = view.contentEl.querySelector<HTMLElement>('.album-gallery-library-summary');
-	if (summary) summary.setText(isStudyAlbum ? photoCountLabel(activeAlbum.images.length) : mediaCountLabel(activeAlbum.images.length));
-	if (isStudyAlbum) return;
-
-	const addButton = view.contentEl.querySelector<HTMLElement>('.album-gallery-add-photos-button');
-	addButton?.setAttr('aria-label', 'Add media');
-	const addLabel = addButton?.querySelector<HTMLElement>('span');
-	if (addLabel) addLabel.setText('Add media');
-	const importing = view.contentEl.querySelector<HTMLElement>('.album-gallery-importing span');
-	if (importing) importing.setText('Importing media…');
-	const emptyTitle = view.contentEl.querySelector<HTMLElement>('.album-gallery-empty h2');
-	const emptyDescription = view.contentEl.querySelector<HTMLElement>('.album-gallery-empty p');
-	const emptyAction = view.contentEl.querySelector<HTMLElement>('.album-gallery-empty-button');
-	if (emptyTitle?.textContent === 'Add photos to this album') emptyTitle.setText('Add media to this album');
-	if (emptyDescription?.textContent?.includes('Choose one or many photos')) {
-		emptyDescription.setText('Choose photos, animated gifs, mp4/mov videos, or webm videos. The plugin creates and manages the storage folder automatically.');
-	}
-	if (emptyAction?.textContent === 'Add photos') emptyAction.setText('Add media');
-}
-
 export function installGalleryMediaSupport(view: AlbumGalleryView): void {
 	const target = view as unknown as MediaGalleryView;
-	const originalRender = target.render.bind(target);
 	const originalRenderImageElement = target.renderImageElement.bind(target);
 	const originalConfirmDeleteImage = target.confirmDeleteImage.bind(target);
 
@@ -252,10 +193,6 @@ export function installGalleryMediaSupport(view: AlbumGalleryView): void {
 		new ConfirmMediaDeleteModal(target.app, reference, async () => target.deleteImage(reference)).open();
 	};
 
-	target.render = () => {
-		originalRender();
-		updateMediaLanguage(target);
-	};
 }
 
 class ConfirmMediaDeleteModal extends Modal {
@@ -268,12 +205,12 @@ class ConfirmMediaDeleteModal extends Modal {
 	}
 
 	onOpen(): void {
-		const label = isVideo(this.reference.image) ? 'video' : 'media item';
-		this.contentEl.createEl('h2', { text: `Delete ${label}?` });
-		this.contentEl.createEl('p', { text: 'This managed file will be deleted from the vault.' });
+		const label = isVideo(this.reference.image) ? 'Video' : 'Dosya';
+		this.contentEl.createEl('h2', { text: `${label} silinsin mi?` });
+		this.contentEl.createEl('p', { text: 'Bu dosya kasadan çöp kutusuna taşınacak.' });
 		const actions = this.contentEl.createDiv({ cls: 'modal-button-container' });
-		actions.createEl('button', { text: 'Cancel', attr: { type: 'button' } }).addEventListener('click', () => this.close());
-		const confirm = actions.createEl('button', { cls: 'mod-warning', text: 'Delete', attr: { type: 'button' } });
+		actions.createEl('button', { text: 'Vazgeç', attr: { type: 'button' } }).addEventListener('click', () => this.close());
+		const confirm = actions.createEl('button', { cls: 'mod-warning', text: 'Sil', attr: { type: 'button' } });
 		confirm.addEventListener('click', () => { void (async () => {
 			confirm.disabled = true;
 			await this.onConfirm();
@@ -318,7 +255,7 @@ class GalleryMediaLightboxModal extends Modal {
 		const toolbarActions = toolbar.createDiv({ cls: 'album-gallery-lightbox-actions' });
 		const deleteButton = toolbarActions.createEl('button', {
 			cls: 'clickable-icon album-gallery-lightbox-delete',
-			attr: { type: 'button', 'aria-label': 'Delete media item' },
+			attr: { type: 'button', 'aria-label': 'Sil' },
 		});
 		setIcon(deleteButton, 'trash-2');
 		deleteButton.addEventListener('click', () => {
@@ -329,7 +266,7 @@ class GalleryMediaLightboxModal extends Modal {
 		});
 		const closeButton = toolbarActions.createEl('button', {
 			cls: 'clickable-icon album-gallery-lightbox-close',
-			attr: { type: 'button', 'aria-label': 'Close media viewer' },
+			attr: { type: 'button', 'aria-label': 'Kapat' },
 		});
 		setIcon(closeButton, 'x');
 		closeButton.addEventListener('click', () => this.close());
@@ -337,7 +274,7 @@ class GalleryMediaLightboxModal extends Modal {
 		const stage = shell.createDiv({ cls: 'album-gallery-lightbox-stage album-gallery-media-lightbox-stage' });
 		const previous = stage.createEl('button', {
 			cls: 'clickable-icon album-gallery-lightbox-nav album-gallery-lightbox-previous',
-			attr: { type: 'button', 'aria-label': 'Previous media item' },
+			attr: { type: 'button', 'aria-label': 'Önceki' },
 		});
 		setIcon(previous, 'chevron-left');
 		previous.addEventListener('click', () => this.move(-1));
@@ -354,7 +291,7 @@ class GalleryMediaLightboxModal extends Modal {
 		}, { passive: true });
 		const next = stage.createEl('button', {
 			cls: 'clickable-icon album-gallery-lightbox-nav album-gallery-lightbox-next',
-			attr: { type: 'button', 'aria-label': 'Next media item' },
+			attr: { type: 'button', 'aria-label': 'Sonraki' },
 		});
 		setIcon(next, 'chevron-right');
 		next.addEventListener('click', () => this.move(1));
@@ -403,7 +340,7 @@ class GalleryMediaLightboxModal extends Modal {
 			image.src = this.app.vault.getResourcePath(file);
 		}
 		this.titleElement.setText(reference.image.name);
-		this.subtitleElement.setText(`${reference.albumName} · ${this.index + 1} of ${this.references.length}`);
+		this.subtitleElement.setText(`${reference.albumName} · ${this.index + 1} / ${this.references.length}`);
 	}
 
 	private removeNativeCloseControl(): void {

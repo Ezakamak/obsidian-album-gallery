@@ -44,12 +44,19 @@ export interface GalleryLayout {
 }
 
 export interface GalleryDocument {
-	version: 2;
+	/** 2: albums and photo paths live in this file. 3: every album is a vault folder with an album.md note. */
+	version: 2 | 3;
 	id: string;
 	title: string;
 	albums: GalleryAlbum[];
 	layout: GalleryLayout;
+	/** Version 3 only: the folder whose subfolders are albums. */
+	root?: string;
+	/** Version 3 only: existing vault folders shown as albums without copying. */
+	linkedFolders?: string[];
 }
+
+export const DEFAULT_ALBUM_ROOT = 'Albümler';
 
 const DEFAULT_LAYOUT: GalleryLayout = {
 	thumbnailSize: 220,
@@ -69,6 +76,10 @@ export function createGalleryDocument(title: string): GalleryDocument {
 		albums: [],
 		layout: { ...DEFAULT_LAYOUT },
 	};
+}
+
+export function createFolderGalleryDocument(title: string, root = DEFAULT_ALBUM_ROOT): GalleryDocument {
+	return { ...createGalleryDocument(title), version: 3, root, linkedFolders: [] };
 }
 
 export function createGalleryAlbum(name: string, kind: GalleryAlbumKind = 'standard', studyAccountId?: string): GalleryAlbum {
@@ -101,6 +112,21 @@ export function parseGalleryDocument(raw: string, fallbackTitle: string): Galler
 			return createGalleryDocument(fallbackTitle);
 		}
 
+		if (parsed.version === 3) {
+			const linked = Array.isArray(parsed.linkedFolders)
+				? parsed.linkedFolders.map(readNonEmptyString).filter((path): path is string => path !== null)
+				: [];
+			return {
+				version: 3,
+				id: readNonEmptyString(parsed.id) ?? createId(),
+				title: readNonEmptyString(parsed.title) ?? fallbackTitle,
+				albums: [],
+				layout: parseLayout(parsed.layout),
+				root: readNonEmptyString(parsed.root) ?? DEFAULT_ALBUM_ROOT,
+				linkedFolders: Array.from(new Set(linked)),
+			};
+		}
+
 		const albumsValue = Array.isArray(parsed.albums) ? parsed.albums : [];
 		const albums = albumsValue
 			.map(parseAlbum)
@@ -121,14 +147,20 @@ export function parseGalleryDocument(raw: string, fallbackTitle: string): Galler
 export function isGalleryDocumentV2(raw: string): boolean {
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		return isRecord(parsed) && parsed.version === 2 && typeof parsed.id === 'string';
+		return isRecord(parsed) && (parsed.version === 2 || parsed.version === 3) && typeof parsed.id === 'string';
 	} catch {
 		return false;
 	}
 }
 
 export function serializeGalleryDocument(document: GalleryDocument): string {
-	return `${JSON.stringify(document, null, 2)}\n`;
+	if (document.version === 3) {
+		// Folder galleries keep albums in the vault; the file only points at them.
+		const { id, title, layout, root, linkedFolders } = document;
+		return `${JSON.stringify({ version: 3, id, title, root: root ?? DEFAULT_ALBUM_ROOT, linkedFolders: linkedFolders ?? [], layout }, null, 2)}\n`;
+	}
+	const { version, id, title, albums, layout } = document;
+	return `${JSON.stringify({ version, id, title, albums, layout }, null, 2)}\n`;
 }
 
 export function sortImages(images: GalleryImage[], sort: GallerySort): GalleryImage[] {
@@ -204,7 +236,7 @@ function parseImage(value: unknown): GalleryImage | null {
 	};
 }
 
-function parseStudyMetadata(value: unknown): GalleryStudyMetadata | null {
+export function parseStudyMetadata(value: unknown): GalleryStudyMetadata | null {
 	if (!isRecord(value)) return null;
 	const accountId = readNonEmptyString(value.accountId);
 	const examType = readNonEmptyString(value.examType);

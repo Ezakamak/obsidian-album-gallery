@@ -1,6 +1,6 @@
 # Album Gallery
 
-Album Gallery is an open-source Obsidian plugin for organizing photos, animated GIFs, and local videos in Apple Photos-inspired albums. It introduces a dedicated `.gallery` file type and keeps imported media inside the vault in a plugin-managed folder.
+Album Gallery is an open-source Obsidian plugin for organizing photos, animated GIFs, and local videos in Apple Photos-inspired albums. Every album is an ordinary vault folder: existing folders can be shown as albums without copying anything, and a `.gallery` file is only the window onto them.
 
 ## Features
 
@@ -13,7 +13,9 @@ Album Gallery is an open-source Obsidian plugin for organizing photos, animated 
 - MP4, MOV, and WebM video support
 - Generated video thumbnails and a native video player
 - Full-screen lightbox with keyboard and swipe navigation
-- Automatic managed storage under `Album Gallery Assets/`
+- Albums are normal folders under `Albümler/`; existing vault folders can be linked as albums without copying
+- Per-album `album.md` note keeps cover, dates and Study state in readable frontmatter
+- Optional one-click conversion of older galleries into folders (files are moved, links are updated)
 - Safe duplicate filename handling
 - Obsidian trash integration for deleted media and albums
 - Batched rendering for large libraries
@@ -40,20 +42,36 @@ See [Privacy](PRIVACY.md) for the complete data and network disclosure.
 
 ## Storage
 
-A `.gallery` file stores album metadata and media references as readable JSON. Imported media is copied into a managed structure:
+Galleries created with version 0.7.0 or later use folder albums. Each album is a normal folder in the vault:
 
 ```text
-Album Gallery Assets/
-└── <gallery-id>/
-    └── <album-id>/
-        ├── IMG_0001.heic
-        ├── animation.gif
-        └── clip.mov
+Albümler/
+├── Deniz/
+│   ├── album.md
+│   ├── IMG_0001.heic
+│   └── clip.mov
+└── Hata Defteri/
+    ├── album.md
+    └── soru.jpg
 ```
 
-The user does not need to create or select these folders. Gallery and album identifiers remain stable when a gallery file or album is renamed.
+- Every subfolder of `Albümler/` is an album. Photos you put there from Finder, Files or another plugin appear automatically.
+- **Link existing folder** (folder button in the library header) shows any other vault folder as an album. Its files are not copied or moved, and removing it from the gallery leaves the folder untouched.
+- `album.md` holds the album's details as frontmatter: `cover`, `kind`, `study-account` and a `photos` map with each photo's original date (only when it differs from the file) and Study upload state. It is written only when there is something to keep, so viewing an existing folder never adds files.
+- The `.gallery` file holds only the title, the root folder, the linked folders and the layout.
 
-Deleting a managed media item or album moves its stored files through Obsidian's trash system before removing the corresponding gallery metadata.
+Renaming an album renames its folder through Obsidian, so links to its photos keep working. Deleting an album moves its folder to the trash; a linked folder is only removed from the gallery.
+
+### Older galleries
+
+Galleries from 0.6.x keep working as they are. Their library shows **Albümleri klasörlere dönüştür**. Converting:
+
+1. saves the old gallery data next to the gallery file as `<name> v2 yedeği.json`,
+2. moves (does not copy) each album's photos into `Albümler/<album name>/` with Obsidian's file manager, so links in notes are updated,
+3. writes each album's cover, original photo dates and Study state to its `album.md`,
+4. trashes the emptied `Album Gallery Assets/` folders.
+
+The gallery file is saved after every album, so an interrupted conversion can simply be run again.
 
 ## Installation
 
