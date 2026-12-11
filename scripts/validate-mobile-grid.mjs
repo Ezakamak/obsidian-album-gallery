@@ -12,7 +12,7 @@ if (start < 0 || end < 0) {
 
 const block = styles.slice(start, end + endMarker.length);
 const required = [
-	'repeat(2, minmax(0, 1fr))',
+	'repeat(3, minmax(0, 1fr))',
 	'aspect-ratio: 1',
 	'height: auto',
 	'.album-gallery-view button.album-gallery-photo-card > img',
