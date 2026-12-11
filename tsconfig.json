@@ -13,7 +13,15 @@
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true,
 		"allowSyntheticDefaultImports": true,
-		"lib": ["ES2021", "DOM"]
+		"lib": [
+			"ES2021",
+			"DOM"
+		],
+		"allowJs": true,
+		"checkJs": false
 	},
-	"include": ["src/**/*.ts"]
+	"include": [
+		"src/**/*.ts",
+		"scripts/**/*.mjs"
+	]
 }

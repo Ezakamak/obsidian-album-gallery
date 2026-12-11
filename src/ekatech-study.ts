@@ -1,6 +1,6 @@
 export const EKATECH_STUDY_ALBUM_KIND = 'ekatech-study-mistakes' as const;
 export const EKATECH_STUDY_ALBUM_NAME = 'Hata Defteri';
-export const EKATECH_STUDY_API_BASE = 'https://ekatech.net';
+export const EKATECH_STUDY_API_BASE = 'https://study.ekatech.net';
 export const EKATECH_STUDY_CALLBACK = 'obsidian://album-gallery-auth';
 export const EKATECH_STUDY_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -99,7 +99,11 @@ export function createSecureIdentifier(prefix: string): string {
 	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
 		return `${prefix}${crypto.randomUUID().replace(/-/g, '')}${crypto.randomUUID().replace(/-/g, '')}`;
 	}
-	return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+	if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+		const bytes = crypto.getRandomValues(new Uint8Array(32));
+		return prefix + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+	}
+	throw new Error('Güvenli bağlantı bu cihazda başlatılamıyor. Obsidian uygulamasını güncelle.');
 }
 
 export function createEkatechStudyAuthURL(state: string, vaultId: string): string {

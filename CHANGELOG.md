@@ -2,6 +2,13 @@
 
 All notable changes to Album Gallery are documented here.
 
+## 0.6.12
+
+### Changed
+
+- EkaTech Study Hata Defteri connection now uses the standalone Study service at study.ekatech.net (sign-in, status, sign-out and photo upload)
+- Connection codes are created only from a cryptographically secure source; devices without one show a clear message instead of falling back to Math.random
+
 ## 0.6.11
 
 ### Fixed
