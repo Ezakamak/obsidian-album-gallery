@@ -1,6 +1,6 @@
 # Album Gallery
 
-Album Gallery is an open-source Obsidian plugin for organizing photos, animated GIFs, and local videos in Apple Photos-inspired albums. Every album is an ordinary vault folder: existing folders can be shown as albums without copying anything, and a `.gallery` file is only the window onto them.
+Album Gallery is an open-source Obsidian plugin for organizing photos, animated GIFs, and local videos in Photos-style albums. Every album is an ordinary vault folder: existing folders can be shown as albums without copying anything, and a `.gallery` file is only the window onto them.
 
 ## Features
 
