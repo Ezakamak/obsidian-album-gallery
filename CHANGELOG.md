@@ -14,6 +14,11 @@ All notable changes to Album Gallery are documented here.
 ### Changed
 
 - New galleries use the folder model (gallery file version 3). Older galleries keep working until converted.
+- iPhone layout: three-column media grid, less empty space above the photos, extra bottom room so the last row is not hidden under Obsidian's toolbar
+- Empty albums appear as a compact "Boş albümler" list instead of large blank covers; album names sit right under their covers
+- Header buttons are labelled ("Study bağla", "Klasör ekle", "Yeni albüm"); tab counts sit next to their labels; the duplicate "Media" heading is gone
+- The interface is Turkish throughout, with one count wording ("öğe"); new galleries are named "Galeri"
+- The plugin sets no font of its own; text follows the Obsidian theme
 
 ## 0.6.12
 

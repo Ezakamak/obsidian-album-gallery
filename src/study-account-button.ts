@@ -13,7 +13,7 @@ export function renderStudyAccountButton(container: HTMLElement, plugin: AlbumGa
 		},
 	});
 	setIcon(button, connected ? 'badge-check' : 'graduation-cap');
-	button.createSpan({ text: connected ? 'Study' : 'Study hesabına giriş' });
+	button.createSpan({ text: connected ? 'Study' : 'Study bağla' });
 	button.addEventListener('click', () => {
 		if (!plugin.ekatechStudyConnected) {
 			plugin.beginEkatechStudyLink();

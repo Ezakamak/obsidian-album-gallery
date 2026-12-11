@@ -141,7 +141,7 @@ export default class AlbumGalleryPlugin extends Plugin {
 		this.registerEvent(this.app.workspace.on('file-menu', (menu: Menu, file: TAbstractFile) => {
 			if (!(file instanceof TFolder)) return;
 			menu.addItem((item: MenuItem) => item
-				.setTitle('New gallery')
+				.setTitle('Yeni galeri')
 				.setIcon('images')
 				.onClick(() => { void this.createGalleryFile(file); }));
 		}));
