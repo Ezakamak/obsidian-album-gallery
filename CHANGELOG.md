@@ -2,6 +2,24 @@
 
 All notable changes to Album Gallery are documented here.
 
+## 0.7.0
+
+### Added
+
+- Folder albums: every album is a normal vault folder under `Albümler/`, and photos placed there from outside Obsidian appear automatically
+- Link any existing vault folder as an album without copying its files
+- Per-album `album.md` frontmatter for cover, original photo dates and Study upload state
+- Optional **Albümleri klasörlere dönüştür** for 0.6.x galleries: photos are moved (not copied) with link updates, metadata goes to `album.md`, and the old data is kept as a JSON backup
+
+### Changed
+
+- New galleries use the folder model (gallery file version 3). Older galleries keep working until converted.
+- iPhone layout: three-column media grid, less empty space above the photos, extra bottom room so the last row is not hidden under Obsidian's toolbar
+- Empty albums appear as a compact "Boş albümler" list instead of large blank covers; album names sit right under their covers
+- Header buttons are labelled ("Study bağla", "Klasör ekle", "Yeni albüm"); tab counts sit next to their labels; the duplicate "Media" heading is gone
+- The interface is Turkish throughout, with one count wording ("öğe"); new galleries are named "Galeri"
+- The plugin sets no font of its own; text follows the Obsidian theme
+
 ## 0.6.12
 
 ### Changed

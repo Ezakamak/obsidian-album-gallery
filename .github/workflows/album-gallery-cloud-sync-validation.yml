@@ -25,4 +25,4 @@ jobs:
           grep -q 'album-gallery-auth' src/main.ts
           grep -q 'syncPendingStudyImages' src/gallery-view.ts
           ! grep -R -q 'ekastudyconnect\|ekastudyimport\|navigator.share\|Send to Study' src
-          test "$(node -p "require('./manifest.json').version")" = '0.5.0'
+          test "$(node -p "require('./manifest.json').version")" = "$(node -p "require('./package.json').version")"

@@ -1,13 +1,21 @@
 name: Release Obsidian plugin
 
+# Publishes a release when manifest.json's version changes on master.
+# The tag is the bare version (0.7.0, no "v"), as Obsidian and BRAT expect.
 on:
     push:
-        tags:
-            - '*'
+        branches: [master]
+        paths: [manifest.json]
+    workflow_dispatch:
+
+concurrency:
+    group: release
+    cancel-in-progress: false
 
 jobs:
-    build:
+    release:
         runs-on: ubuntu-latest
+        timeout-minutes: 20
         permissions:
             contents: write
             id-token: write
@@ -15,36 +23,62 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
+            - name: Read version
+              id: version
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  version="$(node -p "require('./manifest.json').version")"
+                  package="$(node -p "require('./package.json').version")"
+                  if [ "$version" != "$package" ]; then
+                    echo "::error::manifest.json ($version) and package.json ($package) versions differ"
+                    exit 1
+                  fi
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+                  if gh release view "$version" >/dev/null 2>&1; then
+                    echo "Release $version already exists; nothing to do."
+                    echo "exists=true" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "exists=false" >> "$GITHUB_OUTPUT"
+                  fi
+
             - name: Use Node.js
+              if: steps.version.outputs.exists == 'false'
               uses: actions/setup-node@v6
               with:
                   node-version: 24
                   cache: 'npm'
 
-            - name: Build plugin
+            - name: Build and check
+              if: steps.version.outputs.exists == 'false'
               run: |
                   npm ci
-                  npm run build
-
-            - name: Check for optional styles
-              id: styles
-              run: |
-                  [ -f styles.css ] && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "exists=false" >> "$GITHUB_OUTPUT"
+                  npm run check
 
             - name: Attest build provenance
+              if: steps.version.outputs.exists == 'false'
               uses: actions/attest@v4
               with:
                   subject-path: |
                       main.js
-                      ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
+                      styles.css
+
+            - name: Release notes from CHANGELOG
+              if: steps.version.outputs.exists == 'false'
+              env:
+                  VERSION: ${{ steps.version.outputs.version }}
+              run: |
+                  awk -v v="## $VERSION" '$0==v {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
+                  [ -s notes.md ] || echo "Album Gallery $VERSION" > notes.md
 
             - name: Create release
+              if: steps.version.outputs.exists == 'false'
               env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  VERSION: ${{ steps.version.outputs.version }}
               run: |
-                  tag="${GITHUB_REF#refs/tags/}"
-
-                  gh release create "$tag" \
-                    --title="$tag" \
-                    --draft \
-                    main.js manifest.json ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
+                  gh release create "$VERSION" \
+                    --target "$GITHUB_SHA" \
+                    --title "$VERSION" \
+                    --notes-file notes.md \
+                    main.js manifest.json styles.css
