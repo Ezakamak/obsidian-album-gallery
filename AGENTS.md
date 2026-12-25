@@ -267,3 +267,9 @@ this.registerInterval(
 - Developer policies: https://docs.obsidian.md/Developer+policies
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
 - Style guide: https://help.obsidian.md/style-guide
+
+## Commit attribution
+
+- Author and commit as `Emir Aksu <116961300+Ezakamak@users.noreply.github.com>`, also in cloud sessions.
+  Set both author and committer before committing.
+- Do not add `Co-Authored-By`, `Claude-Session` or "Generated with" lines to commits or pull requests.
